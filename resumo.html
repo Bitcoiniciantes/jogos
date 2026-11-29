@@ -2,6 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Painel Evolutivo de Exames — Paciente JH</title>
 <style>
   * { box-sizing: border-box; }
@@ -61,10 +62,24 @@
   .opcao-glossario { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: #e2e8f0; cursor: pointer; }
   #glossario { display: none; }
   @media screen and (max-width: 700px) {
-    td.param-col, th.param-col { white-space: normal; min-width: 170px; max-width: 190px; overflow-wrap: anywhere; }
+    th, td { padding: 8px 7px; }
+    td.param-col, th.param-col { white-space: normal; min-width: 140px; max-width: 150px; font-size: 12.5px; overflow-wrap: anywhere; }
+    body { padding: 10px; }
+    .card { padding: 10px; }
+    .search-box { width: 100%; }
+    .info-btn { margin-left: 5px; }
     th.ref-col, td.ref-col { position: static; }
-    thead th.ref-col { position: sticky; }
+    thead th.ref-col { position: sticky; right: auto; z-index: 3; }
   }
+  .nome-exame { display: inline; border: 0; background: none; padding: 0; margin: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+  .nome-exame .rotulo { text-decoration: underline dotted #3b82f6; text-underline-offset: 3px; }
+  .nome-exame:hover .rotulo, .nome-exame:focus-visible .rotulo { color: #1d4ed8; text-decoration-style: solid; }
+  .nome-exame[aria-expanded="true"] .info-btn { background: #1d4ed8; color: #fff; }
+  .tip-grafico { display: block; width: calc(100% - 28px); margin: 0 14px 12px; padding: 9px; border: 0; border-radius: 8px; background: #1d4ed8; color: #fff; font-weight: 600; font-size: 13px; cursor: pointer; }
+  .fundo { position: fixed; inset: 0; z-index: 999; background: rgba(15,23,42,.55); }
+  .fundo[hidden] { display: none; }
+  .tip.modal { z-index: 1000; left: 50% !important; top: 50% !important; transform: translate(-50%, -50%); width: calc(100vw - 32px); max-width: 380px; max-height: 80vh; max-height: 80dvh; font-size: 15px; }
+  .tip.modal .tip-fechar { font-size: 28px; padding: 0 6px; }
   @page { size: landscape; margin: 10mm; }
   @media print {
     * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
@@ -75,7 +90,8 @@
     th, td, thead th, th.param-col, td.param-col, th.ref-col, td.ref-col { position: static !important; }
     table { font-size: 11px; }
     #limpar-filtro, button.filtro[aria-pressed="true"]::after { display: none !important; }
-    .info-btn, .tip { display: none !important; }
+    .nome-exame .rotulo { text-decoration: none; }
+    .info-btn, .tip, .fundo { display: none !important; }
     body.com-glossario #glossario { display: block; break-before: page; }
     #glossario h2 { font-size: 16px; margin: 0 0 4px; }
     #glossario h3 { font-size: 12.5px; margin: 12px 0 4px; padding: 3px 6px; background: #e2e8f0; text-transform: uppercase; break-after: avoid; }
@@ -107,7 +123,7 @@
     <button type="button" class="badge filtro neutro" data-status="neutro" aria-pressed="false" onclick="filtrarStatus('neutro')">Extra (Com Unidade)</button>
     <button type="button" id="limpar-filtro" onclick="filtrarStatus(null)" hidden>Limpar filtro</button>
     <span style="color:#64748b;">Clique nas cores para filtrar.</span>
-    <span style="color:#64748b;">Clique em qualquer linha para ver o gráfico evolutivo abaixo. No <strong>ⓘ</strong>, veja para que serve cada exame.</span>
+    <span style="color:#64748b;">Clique nos valores de uma linha para ver o gráfico evolutivo abaixo. Clique no <strong>nome do exame ⓘ</strong> para saber para que ele serve.</span>
   </div>
   <div class="table-wrap">
     <table id="tabela"></table>
@@ -123,10 +139,11 @@
 </div>
 
 <div id="glossario"></div>
+<div id="fundo" class="fundo" hidden></div>
 <div id="tip" class="tip" role="dialog" aria-label="Sobre o exame" hidden></div>
 
 <script>
-const EXAMES = [{"ordem": 20110131, "data": "31/01/2011", "valores": {"eritrocitos": 5.06, "auto_hemoglobina_em_g_dl": 15.6, "hematocrito": 46.7, "vcm": 92.3, "hcm": 30.8, "auto_c_h_glob_media_em_g_dl": 33.4, "rdw": 11.5, "basofilos_abs": 0.0, "eosinofilos_abs": 2.0, "neutrofilos_abs": 57.0, "linfocitos_abs": 35.0, "monocitos_abs": 6.0, "glicose": 92.0, "ureia": 41.0, "creatinina": 0.95, "acido_urico": 6.8, "tfg": 60.0, "colesterol_total": 156.0, "hdl": 29.0, "ldl": 92.0, "vldl": 35.0, "chcm": 32.9, "leucocitos": 5800.0, "nao_hdl": 147.0, "triglicerideos": 125.0, "sodio": 140.0, "potassio": 4.3, "tgo": 25.0, "tgp": 35.0, "ggt": 32.0, "fosfatase_alc": 44.0, "ldh": 158.0, "tsh": 1.33, "t3_total": 110.0, "vit_b12": 541.0, "ferritina": 272.2, "ferro": 77.0, "sat_transferrina": 25.2, "vhs": 4.0}}, {"ordem": 20190813, "data": "13/08/2019", "valores": {"eritrocitos": 5.28, "hematocrito": 47.7, "vcm": 90.3, "hcm": 29.7, "chcm": 32.9, "rdw": 13.4, "plaquetas": 173000.0, "neutrofilos_pct": 48.6, "neutrofilos_abs": 2.67, "eosinofilos_abs": 0.12, "basofilos_abs": 0.09, "linfocitos_pct": 39.4, "linfocitos_abs": 2.17, "monocitos_pct": 8.1, "monocitos_abs": 0.45, "glicose": 96.0, "ureia": 32.0, "creatinina": 1.22, "tfg": 60.0, "albumina": 4.6, "sodio": 140.0, "potassio": 4.3, "bilirrubina_total": 0.46, "bilirrubina_direta": 0.07, "bilirrubina_indireta": 0.39, "tgo": 25.0, "tgp": 35.0, "ggt": 32.0, "fosfatase_alc": 44.0, "ldh": 158.0, "ferro": 77.0, "ferritina": 272.2, "sat_transferrina": 25.2, "vit_b12": 541.0}}, {"ordem": 20210202, "data": "02/02/2021", "valores": {"eritrocitos": 5.31, "hemoglobina": 17.0, "hematocrito": 47.8, "vcm": 89.9, "hcm": 31.9, "chcm": 35.5, "rdw": 12.8, "leucocitos": 6430.0, "neutrofilos_abs": 2777.0, "neutrofilos_pct": 53.7, "eosinofilos_abs": 137.0, "eosinofilos_pct": 1.3, "basofilos_abs": 37.0, "basofilos_pct": 1.1, "linfocitos_abs": 2001.0, "linfocitos_pct": 37.5, "monocitos_abs": 327.0, "monocitos_pct": 6.4, "plaquetas": 172000.0, "vhs": 4.0, "ferritina": 435.4, "glicose": 100.0, "creatinina": 1.02, "triglicerideos": 125.0, "colesterol_total": 186.0, "hdl": 39.0, "nao_hdl": 147.0, "ldl": 24.0, "vldl": 42.0, "tgo": 26.0}}, {"ordem": 20211008, "data": "08/10/2021", "valores": {"eritrocitos": 5.41, "hematocrito": 50.7, "vcm": 93.7, "hcm": 32.5, "chcm": 34.7, "rdw": 12.7, "leucocitos": 4330.0, "linfocitos_pct": 34.1, "linfocitos_abs": 1477.0, "monocitos_pct": 5.7, "monocitos_abs": 247.0, "plaquetas": 172000.0, "ferritina": 469.1, "ureia": 29.0, "creatinina": 1.04, "potassio": 4.5, "sodio": 143.0, "glicose": 108.0, "triglicerideos": 206.0, "colesterol_total": 202.0, "hdl": 34.0, "nao_hdl": 168.0, "ldl": 134.0, "vldl": 34.0, "tgo": 32.0, "tgp": 52.0}}, {"ordem": 20220602, "data": "02/06/2022", "valores": {"eritrocitos": 5.21, "hematocrito": 46.9, "vcm": 89.9, "hcm": 31.6, "chcm": 35.2, "rdw": 12.6, "leucocitos": 5040.0, "linfocitos_pct": 33.5, "linfocitos_abs": 1688.0, "monocitos_pct": 4.9, "monocitos_abs": 247.0, "plaquetas": 187000.0, "ferritina": 467.8, "potassio": 4.4, "sodio": 147.0, "glicose": 100.0, "triglicerideos": 69.0, "colesterol_total": 165.0, "hdl": 41.0, "nao_hdl": 124.0, "ldl": 108.0, "vldl": 16.0, "tgo": 30.0, "tgp": 35.0, "tsh": 1.33, "t3_total": 110.0, "psa_total": 0.38, "psa_livre": 0.12}}, {"ordem": 20230711, "data": "11/07/2023", "valores": {"ferritina": 826.8, "ferro": 154.0, "hba1c": 5.1, "glicose": 99.0, "sat_transferrina": 63.0, "testo_livre": 9.73, "testo_total": 724.0, "tsh": 1.22, "auto_lactato_acido_latico": 9.0, "acido_urico": 4.4, "amilase": 39.0, "calcio_total": 9.9, "creatinina": 1.0, "fosfatase_alc": 63.0, "fosforo": 3.9, "auto_gama_glutamil_transferase": 26.0, "vit_d": 30.1, "colesterol_total": 219.0, "hdl": 51.0, "ldl": 141.0, "vldl": 27.0, "triglicerideos": 136.0, "auto_lipidios_totais": 710.0, "magnesio": 2.1, "auto_mioglobina": 44.13, "potassio": 4.6, "proteinas_totais": 7.0, "albumina": 4.3, "auto_globulina": 2.7, "sodio": 142.0, "tgo": 31.0, "tgp": 37.0, "ureia": 27.0, "vhs": 4.0, "t4_livre": 1.24, "auto_latex": 8.0, "auto_menor": 8.0, "pcr": 1.2, "psa_total": 0.17, "waaler_rose": 8.0, "eritrocitos": 5.33, "hemoglobina": 16.3, "hematocrito": 47.6, "vcm": 89.3, "hcm": 30.6, "chcm": 34.2, "auto_global_leucocitos": 5700.0, "mielocitos_pct": 0.0, "metamielocitos_pct": 0.0, "bastonetes_pct": 1.0, "neutrofilos_pct": 67.0, "neutrofilos_abs": 3819.0, "eosinofilos_pct": 1.0, "eosinofilos_abs": 57.0, "linfocitos_pct": 25.0, "linfocitos_abs": 1425.0, "basofilos_pct": 0.0, "monocitos_pct": 6.0, "monocitos_abs": 342.0, "plaquetas": 143000.0}}, {"ordem": 20250611, "data": "11/06/2025", "valores": {"troponina": 0.04, "auto_menor": 0.04, "testo_total": 669.0, "testo_livre": 10.2, "acido_urico": 3.8, "amilase": 52.0, "bilirrubina_total": 0.7, "bilirrubina_direta": 0.2, "bilirrubina_indireta": 0.5, "calcio_total": 9.4, "cloro": 101.0, "creatinina": 0.9, "ldh": 357.0, "fosfatase_alc": 58.0, "ferro": 165.0, "fosforo": 4.8, "auto_gama_glutamil_transferase": 39.0, "glicose": 93.0, "hba1c": 5.3, "vit_d": 25.0, "lipase": 42.0, "colesterol_total": 221.0, "hdl": 39.0, "ldl": 142.0, "vldl": 40.0, "triglicerideos": 200.0, "auto_lipidios_totais": 778.0, "magnesio": 2.0, "potassio": 4.6, "proteinas_totais": 7.3, "albumina": 4.8, "auto_globulina": 2.5, "sodio": 144.0, "tgo": 35.0, "tgp": 51.0, "ureia": 41.0, "auto_coagulograma": 2.0, "plaquetas": 143000.0, "tap_pct": 95.0, "inr": 1.08, "ttpa": 36.8, "dimero_d": 197.0, "ferritina": 750.0, "insulina": 14.4, "tsh": 1.08, "cea": 1.8, "auto_latex": 8.0, "pcr": 0.8, "psa_total": 0.35, "waaler_rose": 8.0, "eritrocitos": 5.24, "hemoglobina": 16.0, "hematocrito": 46.4, "vcm": 88.5, "hcm": 30.5, "chcm": 34.5, "auto_global_leucocitos": 5100.0, "mielocitos_pct": 0.0, "metamielocitos_pct": 0.0, "bastonetes_pct": 1.0, "neutrofilos_pct": 63.0, "neutrofilos_abs": 3213.0, "eosinofilos_pct": 2.0, "eosinofilos_abs": 102.0, "linfocitos_pct": 29.0, "linfocitos_abs": 1479.0, "basofilos_pct": 0.0, "monocitos_pct": 5.0, "monocitos_abs": 255.0}}, {"ordem": 20250613, "data": "13/06/2025", "valores": {"auto_alfa_fetoproteina": 2.3}}];
+const EXAMES = [{"ordem": 20110131, "data": "31/01/2011", "valores": {"eritrocitos": 5.06, "auto_hemoglobina_em_g_dl": 15.6, "hematocrito": 46.7, "vcm": 92.3, "hcm": 30.8, "auto_c_h_glob_media_em_g_dl": 33.4, "rdw": 11.5, "basofilos_abs": 0.0, "eosinofilos_abs": 2.0, "neutrofilos_abs": 57.0, "linfocitos_abs": 35.0, "monocitos_abs": 6.0, "glicose": 92.0, "ureia": 41.0, "creatinina": 0.95, "acido_urico": 6.8, "tfg": 60.0, "colesterol_total": 156.0, "hdl": 29.0, "ldl": 92.0, "vldl": 35.0, "chcm": 32.9, "leucocitos": 5800.0, "nao_hdl": 147.0, "triglicerideos": 125.0, "sodio": 140.0, "potassio": 4.3, "tgo": 25.0, "tgp": 35.0, "ggt": 32.0, "fosfatase_alc": 44.0, "ldh": 158.0, "tsh": 1.33, "t3_total": 110.0, "vit_b12": 541.0, "ferritina": 272.2, "ferro": 77.0, "sat_transferrina": 25.2, "vhs": 4.0, "plaquetas": 173000.0}}, {"ordem": 20190813, "data": "13/08/2019", "valores": {"eritrocitos": 5.28, "hematocrito": 47.7, "vcm": 90.3, "hcm": 29.7, "chcm": 32.9, "rdw": 13.4, "plaquetas": 173000.0, "neutrofilos_pct": 48.6, "neutrofilos_abs": 2.67, "eosinofilos_abs": 0.12, "basofilos_abs": 0.09, "linfocitos_pct": 39.4, "linfocitos_abs": 2.17, "monocitos_pct": 8.1, "monocitos_abs": 0.45, "glicose": 96.0, "ureia": 32.0, "creatinina": 1.22, "tfg": 60.0, "albumina": 4.6, "sodio": 140.0, "potassio": 4.3, "bilirrubina_total": 0.46, "bilirrubina_direta": 0.07, "bilirrubina_indireta": 0.39, "tgo": 25.0, "tgp": 35.0, "ggt": 32.0, "fosfatase_alc": 44.0, "ldh": 158.0, "ferro": 77.0, "ferritina": 272.2, "sat_transferrina": 25.2, "vit_b12": 541.0}}, {"ordem": 20210202, "data": "02/02/2021", "valores": {"eritrocitos": 5.31, "hemoglobina": 17.0, "hematocrito": 47.8, "vcm": 89.9, "hcm": 31.9, "chcm": 35.5, "rdw": 12.8, "leucocitos": 6430.0, "neutrofilos_abs": 2777.0, "neutrofilos_pct": 53.7, "eosinofilos_abs": 137.0, "eosinofilos_pct": 1.3, "basofilos_abs": 37.0, "basofilos_pct": 1.1, "linfocitos_abs": 2001.0, "linfocitos_pct": 37.5, "monocitos_abs": 327.0, "monocitos_pct": 6.4, "plaquetas": 172000.0, "vhs": 4.0, "ferritina": 435.4, "glicose": 100.0, "creatinina": 1.02, "triglicerideos": 125.0, "colesterol_total": 186.0, "hdl": 39.0, "nao_hdl": 147.0, "ldl": 24.0, "vldl": 42.0, "tgo": 26.0}}, {"ordem": 20211008, "data": "08/10/2021", "valores": {"eritrocitos": 5.41, "hematocrito": 50.7, "vcm": 93.7, "hcm": 32.5, "chcm": 34.7, "rdw": 12.7, "leucocitos": 4330.0, "linfocitos_pct": 34.1, "linfocitos_abs": 1477.0, "monocitos_pct": 5.7, "monocitos_abs": 247.0, "plaquetas": 172000.0, "ferritina": 469.1, "ureia": 29.0, "creatinina": 1.04, "potassio": 4.5, "sodio": 143.0, "glicose": 108.0, "triglicerideos": 206.0, "colesterol_total": 202.0, "hdl": 34.0, "nao_hdl": 168.0, "ldl": 134.0, "vldl": 34.0, "tgo": 32.0, "tgp": 52.0}}, {"ordem": 20220602, "data": "02/06/2022", "valores": {"eritrocitos": 5.21, "hematocrito": 46.9, "vcm": 89.9, "hcm": 31.6, "chcm": 35.2, "rdw": 12.6, "leucocitos": 5040.0, "linfocitos_pct": 33.5, "linfocitos_abs": 1688.0, "monocitos_pct": 4.9, "monocitos_abs": 247.0, "plaquetas": 187000.0, "ferritina": 467.8, "potassio": 4.4, "sodio": 147.0, "glicose": 100.0, "triglicerideos": 69.0, "colesterol_total": 165.0, "hdl": 41.0, "nao_hdl": 124.0, "ldl": 108.0, "vldl": 16.0, "tgo": 30.0, "tgp": 35.0, "tsh": 1.33, "t3_total": 110.0, "psa_total": 0.38, "psa_livre": 0.12}}, {"ordem": 20230711, "data": "11/07/2023", "valores": {"ferritina": 826.8, "ferro": 154.0, "hba1c": 5.1, "glicose": 99.0, "sat_transferrina": 63.0, "testo_livre": 9.73, "testo_total": 724.0, "tsh": 1.22, "auto_lactato_acido_latico": 9.0, "acido_urico": 4.4, "amilase": 39.0, "calcio_total": 9.9, "creatinina": 1.0, "fosfatase_alc": 63.0, "fosforo": 3.9, "auto_gama_glutamil_transferase": 26.0, "vit_d": 30.1, "colesterol_total": 219.0, "hdl": 51.0, "ldl": 141.0, "vldl": 27.0, "triglicerideos": 136.0, "auto_lipidios_totais": 710.0, "magnesio": 2.1, "auto_mioglobina": 44.13, "potassio": 4.6, "proteinas_totais": 7.0, "albumina": 4.3, "auto_globulina": 2.7, "sodio": 142.0, "tgo": 31.0, "tgp": 37.0, "ureia": 27.0, "vhs": 4.0, "t4_livre": 1.24, "auto_latex": 8.0, "auto_menor": 8.0, "pcr": 1.2, "psa_total": 0.17, "waaler_rose": 8.0, "eritrocitos": 5.33, "hemoglobina": 16.3, "hematocrito": 47.6, "vcm": 89.3, "hcm": 30.6, "chcm": 34.2, "auto_global_leucocitos": 5700.0, "mielocitos_pct": 0.0, "metamielocitos_pct": 0.0, "bastonetes_pct": 1.0, "neutrofilos_pct": 67.0, "neutrofilos_abs": 3819.0, "eosinofilos_pct": 1.0, "eosinofilos_abs": 57.0, "linfocitos_pct": 25.0, "linfocitos_abs": 1425.0, "basofilos_pct": 0.0, "monocitos_pct": 6.0, "monocitos_abs": 342.0, "plaquetas": 143000.0}}, {"ordem": 20250611, "data": "11/06/2025", "valores": {"troponina": 0.04, "auto_menor": 0.04, "testo_total": 669.0, "testo_livre": 10.2, "acido_urico": 3.8, "amilase": 52.0, "bilirrubina_total": 0.7, "bilirrubina_direta": 0.2, "bilirrubina_indireta": 0.5, "calcio_total": 9.4, "cloro": 101.0, "creatinina": 0.9, "ldh": 357.0, "fosfatase_alc": 58.0, "ferro": 165.0, "fosforo": 4.8, "auto_gama_glutamil_transferase": 39.0, "glicose": 93.0, "hba1c": 5.3, "vit_d": 25.0, "lipase": 42.0, "colesterol_total": 221.0, "hdl": 39.0, "ldl": 142.0, "vldl": 40.0, "triglicerideos": 200.0, "auto_lipidios_totais": 778.0, "magnesio": 2.0, "potassio": 4.6, "proteinas_totais": 7.3, "albumina": 4.8, "auto_globulina": 2.5, "sodio": 144.0, "tgo": 35.0, "tgp": 51.0, "ureia": 41.0, "auto_coagulograma": 2.0, "plaquetas": 143000.0, "tap_pct": 95.0, "inr": 1.08, "ttpa": 36.8, "dimero_d": 197.0, "ferritina": 750.0, "insulina": 14.4, "tsh": 1.08, "cea": 1.8, "auto_latex": 8.0, "pcr": 0.8, "psa_total": 0.35, "waaler_rose": 8.0, "eritrocitos": 5.24, "hemoglobina": 16.0, "hematocrito": 46.4, "vcm": 88.5, "hcm": 30.5, "chcm": 34.5, "auto_global_leucocitos": 5100.0, "mielocitos_pct": 0.0, "metamielocitos_pct": 0.0, "bastonetes_pct": 1.0, "neutrofilos_pct": 63.0, "neutrofilos_abs": 3213.0, "eosinofilos_pct": 2.0, "eosinofilos_abs": 102.0, "linfocitos_pct": 29.0, "linfocitos_abs": 1479.0, "basofilos_pct": 0.0, "monocitos_pct": 5.0, "monocitos_abs": 255.0}}, {"ordem": 20250613, "data": "13/06/2025", "valores": {"auto_alfa_fetoproteina": 2.3}}];
 const META = [{"chave": "eritrocitos", "nome": "Eritrócitos (Hemácias)", "grupo": "Hemograma — Série Vermelha", "unidade": "10^6/µL", "min": 4.5, "max": 5.9}, {"chave": "hemoglobina", "nome": "Hemoglobina", "grupo": "Hemograma — Série Vermelha", "unidade": "g/dL", "min": 13.0, "max": 17.5}, {"chave": "hematocrito", "nome": "Hematócrito", "grupo": "Hemograma — Série Vermelha", "unidade": "%", "min": 40.0, "max": 53.0}, {"chave": "vcm", "nome": "VCM", "grupo": "Hemograma — Série Vermelha", "unidade": "fL", "min": 80.0, "max": 101.0}, {"chave": "hcm", "nome": "HCM", "grupo": "Hemograma — Série Vermelha", "unidade": "pg", "min": 26.0, "max": 34.0}, {"chave": "chcm", "nome": "CHCM", "grupo": "Hemograma — Série Vermelha", "unidade": "g/dL", "min": 31.0, "max": 36.0}, {"chave": "rdw", "nome": "RDW", "grupo": "Hemograma — Série Vermelha", "unidade": "%", "min": 11.5, "max": 14.5}, {"chave": "leucocitos", "nome": "Leucócitos", "grupo": "Hemograma — Série Branca", "unidade": "/µL", "min": 4000, "max": 11000}, {"chave": "neutrofilos_pct", "nome": "Neutrófilos (%)", "grupo": "Hemograma — Série Branca", "unidade": "%", "min": 40.0, "max": 80.0}, {"chave": "neutrofilos_abs", "nome": "Neutrófilos (/µL)", "grupo": "Hemograma — Série Branca", "unidade": "/µL", "min": 1600, "max": 7800}, {"chave": "bastonetes_pct", "nome": "Bastonetes (%)", "grupo": "Hemograma — Série Branca", "unidade": "%", "min": 0.0, "max": 5.0}, {"chave": "mielocitos_pct", "nome": "Mielócitos (%)", "grupo": "Hemograma — Série Branca", "unidade": "%", "min": 0.0, "max": 0.0}, {"chave": "metamielocitos_pct", "nome": "Metamielócitos (%)", "grupo": "Hemograma — Série Branca", "unidade": "%", "min": 0.0, "max": 0.0}, {"chave": "eosinofilos_pct", "nome": "Eosinófilos (%)", "grupo": "Hemograma — Série Branca", "unidade": "%", "min": 1.0, "max": 6.0}, {"chave": "eosinofilos_abs", "nome": "Eosinófilos (/µL)", "grupo": "Hemograma — Série Branca", "unidade": "/µL", "min": 20, "max": 500}, {"chave": "basofilos_pct", "nome": "Basófilos (%)", "grupo": "Hemograma — Série Branca", "unidade": "%", "min": 0.0, "max": 2.0}, {"chave": "basofilos_abs", "nome": "Basófilos (/µL)", "grupo": "Hemograma — Série Branca", "unidade": "/µL", "min": 0, "max": 100}, {"chave": "linfocitos_pct", "nome": "Linfócitos (%)", "grupo": "Hemograma — Série Branca", "unidade": "%", "min": 20.0, "max": 40.0}, {"chave": "linfocitos_abs", "nome": "Linfócitos (/µL)", "grupo": "Hemograma — Série Branca", "unidade": "/µL", "min": 1000, "max": 3000}, {"chave": "monocitos_pct", "nome": "Monócitos (%)", "grupo": "Hemograma — Série Branca", "unidade": "%", "min": 2.0, "max": 10.0}, {"chave": "monocitos_abs", "nome": "Monócitos (/µL)", "grupo": "Hemograma — Série Branca", "unidade": "/µL", "min": 200, "max": 1000}, {"chave": "plaquetas", "nome": "Plaquetas", "grupo": "Hemograma — Série Branca", "unidade": "/µL", "min": 150000, "max": 450000}, {"chave": "colesterol_total", "nome": "Colesterol Total", "grupo": "Perfil Lipídico", "unidade": "mg/dL", "min": 0, "max": 190}, {"chave": "hdl", "nome": "Colesterol HDL", "grupo": "Perfil Lipídico", "unidade": "mg/dL", "min": 40, "max": 150}, {"chave": "ldl", "nome": "Colesterol LDL", "grupo": "Perfil Lipídico", "unidade": "mg/dL", "min": 0, "max": 130}, {"chave": "vldl", "nome": "Colesterol VLDL", "grupo": "Perfil Lipídico", "unidade": "mg/dL", "min": 0, "max": 30}, {"chave": "nao_hdl", "nome": "Colesterol Não-HDL", "grupo": "Perfil Lipídico", "unidade": "mg/dL", "min": 0, "max": 160}, {"chave": "triglicerideos", "nome": "Triglicerídeos", "grupo": "Perfil Lipídico", "unidade": "mg/dL", "min": 0, "max": 150}, {"chave": "glicose", "nome": "Glicose (Jejum)", "grupo": "Glicemia & Metabolismo", "unidade": "mg/dL", "min": 70, "max": 99}, {"chave": "hba1c", "nome": "Hemoglobina Glicada (HbA1c)", "grupo": "Glicemia & Metabolismo", "unidade": "%", "min": 4.0, "max": 5.6}, {"chave": "insulina", "nome": "Insulina Basal", "grupo": "Glicemia & Metabolismo", "unidade": "µUI/mL", "min": 2.6, "max": 24.9}, {"chave": "creatinina", "nome": "Creatinina", "grupo": "Função Renal", "unidade": "mg/dL", "min": 0.7, "max": 1.3}, {"chave": "tfg", "nome": "Filtração Glomerular (CKD-EPI)", "grupo": "Função Renal", "unidade": "mL/min", "min": 60, "max": 150}, {"chave": "ureia", "nome": "Ureia", "grupo": "Função Renal", "unidade": "mg/dL", "min": 15, "max": 45}, {"chave": "acido_urico", "nome": "Ácido Úrico", "grupo": "Função Renal", "unidade": "mg/dL", "min": 3.4, "max": 7.0}, {"chave": "sodio", "nome": "Sódio", "grupo": "Eletrólitos & Minerais", "unidade": "mEq/L", "min": 135, "max": 145}, {"chave": "potassio", "nome": "Potássio", "grupo": "Eletrólitos & Minerais", "unidade": "mEq/L", "min": 3.5, "max": 5.1}, {"chave": "calcio_total", "nome": "Cálcio Total", "grupo": "Eletrólitos & Minerais", "unidade": "mg/dL", "min": 8.5, "max": 10.5}, {"chave": "magnesio", "nome": "Magnésio", "grupo": "Eletrólitos & Minerais", "unidade": "mg/dL", "min": 1.6, "max": 2.6}, {"chave": "fosforo", "nome": "Fósforo", "grupo": "Eletrólitos & Minerais", "unidade": "mg/dL", "min": 2.5, "max": 4.5}, {"chave": "cloro", "nome": "Cloro (Cloretos)", "grupo": "Eletrólitos & Minerais", "unidade": "mEq/L", "min": 98, "max": 107}, {"chave": "tgo", "nome": "TGO (AST)", "grupo": "Função Hepática & Biliar", "unidade": "U/L", "min": 0, "max": 40}, {"chave": "tgp", "nome": "TGP (ALT)", "grupo": "Função Hepática & Biliar", "unidade": "U/L", "min": 0, "max": 41}, {"chave": "ggt", "nome": "Gama GT (GGT)", "grupo": "Função Hepática & Biliar", "unidade": "U/L", "min": 8, "max": 61}, {"chave": "fosfatase_alc", "nome": "Fosfatase Alcalina", "grupo": "Função Hepática & Biliar", "unidade": "U/L", "min": 40, "max": 129}, {"chave": "bilirrubina_total", "nome": "Bilirrubina Total", "grupo": "Função Hepática & Biliar", "unidade": "mg/dL", "min": 0.2, "max": 1.2}, {"chave": "bilirrubina_direta", "nome": "Bilirrubina Direta", "grupo": "Função Hepática & Biliar", "unidade": "mg/dL", "min": 0.0, "max": 0.4}, {"chave": "bilirrubina_indireta", "nome": "Bilirrubina Indireta", "grupo": "Função Hepática & Biliar", "unidade": "mg/dL", "min": 0.1, "max": 0.8}, {"chave": "proteinas_totais", "nome": "Proteínas Totais", "grupo": "Função Hepática & Biliar", "unidade": "g/dL", "min": 6.0, "max": 8.3}, {"chave": "albumina", "nome": "Albumina", "grupo": "Função Hepática & Biliar", "unidade": "g/dL", "min": 3.5, "max": 5.2}, {"chave": "amilase", "nome": "Amilase", "grupo": "Função Hepática & Biliar", "unidade": "U/L", "min": 28, "max": 100}, {"chave": "lipase", "nome": "Lipase", "grupo": "Função Hepática & Biliar", "unidade": "U/L", "min": 13, "max": 60}, {"chave": "ldh", "nome": "DHL / LDH (Desidrogenase Láctica)", "grupo": "Enzimas Musculares & Cardíacas", "unidade": "U/L", "min": 120, "max": 246}, {"chave": "troponina", "nome": "Troponina", "grupo": "Enzimas Musculares & Cardíacas", "unidade": "ng/L", "min": 0.0, "max": 14.0}, {"chave": "tsh", "nome": "TSH", "grupo": "Tireoide", "unidade": "µUI/mL", "min": 0.45, "max": 4.5}, {"chave": "t4_livre", "nome": "T4 Livre", "grupo": "Tireoide", "unidade": "ng/dL", "min": 0.8, "max": 1.8}, {"chave": "t3_total", "nome": "T3 Total", "grupo": "Tireoide", "unidade": "ng/dL", "min": 80, "max": 200}, {"chave": "testo_total", "nome": "Testosterona Total", "grupo": "Hormônios", "unidade": "ng/dL", "min": 240, "max": 816}, {"chave": "testo_livre", "nome": "Testosterona Livre", "grupo": "Hormônios", "unidade": "ng/dL", "min": 4.5, "max": 25.0}, {"chave": "vit_d", "nome": "Vitamina D (25-OH)", "grupo": "Vitaminas", "unidade": "ng/mL", "min": 20, "max": 60}, {"chave": "vit_b12", "nome": "Vitamina B12", "grupo": "Vitaminas", "unidade": "pg/mL", "min": 200, "max": 900}, {"chave": "ferritina", "nome": "Ferritina", "grupo": "Metabolismo do Ferro", "unidade": "ng/mL", "min": 30, "max": 400}, {"chave": "ferro", "nome": "Ferro Sérico", "grupo": "Metabolismo do Ferro", "unidade": "µg/dL", "min": 50, "max": 170}, {"chave": "sat_transferrina", "nome": "Saturação de Transferrina", "grupo": "Metabolismo do Ferro", "unidade": "%", "min": 20, "max": 50}, {"chave": "pcr", "nome": "Proteína C Reativa (PCR)", "grupo": "Inflamação & Imunidade", "unidade": "mg/L", "min": 0.0, "max": 3.0}, {"chave": "vhs", "nome": "VHS (Hemossedimentação)", "grupo": "Inflamação & Imunidade", "unidade": "mm/h", "min": 0, "max": 15}, {"chave": "waaler_rose", "nome": "Waaler-Rose", "grupo": "Inflamação & Imunidade", "unidade": "UI/mL", "min": 0, "max": 8}, {"chave": "inr", "nome": "INR (Tempo de Protrombina)", "grupo": "Coagulação & Marcadores", "unidade": "", "min": 0.8, "max": 1.2}, {"chave": "tap_pct", "nome": "Atividade de Protrombina (TAP)", "grupo": "Coagulação & Marcadores", "unidade": "%", "min": 70, "max": 100}, {"chave": "ttpa", "nome": "TTPA / PTT", "grupo": "Coagulação & Marcadores", "unidade": "seg", "min": 24, "max": 36}, {"chave": "dimero_d", "nome": "Dímero-D", "grupo": "Coagulação & Marcadores", "unidade": "ng/mL", "min": 0, "max": 500}, {"chave": "psa_total", "nome": "PSA Total", "grupo": "Coagulação & Marcadores", "unidade": "ng/mL", "min": 0.0, "max": 2.5}, {"chave": "psa_livre", "nome": "PSA Livre", "grupo": "Coagulação & Marcadores", "unidade": "ng/mL", "min": 0.0, "max": 1.0}, {"chave": "cea", "nome": "CEA", "grupo": "Coagulação & Marcadores", "unidade": "ng/mL", "min": 0.0, "max": 5.0}, {"chave": "auto_alfa_fetoproteina", "nome": "Alfa Fetoproteína", "grupo": "Outros Exames (Com Unidade)", "unidade": "ng/mL", "min": null, "max": null}, {"chave": "auto_c_h_glob_media_em_g_dl", "nome": "C.H. Glob. Média Em G/Dl", "grupo": "Outros Exames (Com Unidade)", "unidade": "g/dL", "min": null, "max": null}, {"chave": "auto_coagulograma", "nome": "Coagulograma", "grupo": "Outros Exames (Com Unidade)", "unidade": "seg", "min": null, "max": null}, {"chave": "auto_gama_glutamil_transferase", "nome": "Gama-Glutamil Transferase", "grupo": "Outros Exames (Com Unidade)", "unidade": "U/L", "min": null, "max": null}, {"chave": "auto_global_leucocitos", "nome": "Global Leucocitos", "grupo": "Outros Exames (Com Unidade)", "unidade": "/mm3", "min": null, "max": null}, {"chave": "auto_globulina", "nome": "Globulina", "grupo": "Outros Exames (Com Unidade)", "unidade": "g/dL", "min": null, "max": null}, {"chave": "auto_hemoglobina_em_g_dl", "nome": "Hemoglobina Em G/Dl", "grupo": "Outros Exames (Com Unidade)", "unidade": "g/dL", "min": null, "max": null}, {"chave": "auto_lactato_acido_latico", "nome": "Lactato - Acido Latico", "grupo": "Outros Exames (Com Unidade)", "unidade": "mg/dL", "min": null, "max": null}, {"chave": "auto_latex", "nome": "Latex", "grupo": "Outros Exames (Com Unidade)", "unidade": "UI/mL", "min": null, "max": null}, {"chave": "auto_lipidios_totais", "nome": "Lipídios Totais", "grupo": "Outros Exames (Com Unidade)", "unidade": "mg/dL", "min": null, "max": null}, {"chave": "auto_menor", "nome": "Menor", "grupo": "Outros Exames (Com Unidade)", "unidade": "ng/mL", "min": null, "max": null}, {"chave": "auto_mioglobina", "nome": "Mioglobina", "grupo": "Outros Exames (Com Unidade)", "unidade": "ng/mL", "min": null, "max": null}];
 let apenasAlterados = false;
 let filtroStatus = null;
@@ -172,7 +189,7 @@ function renderTabela() {
   const termo = document.getElementById("busca").value.toLowerCase().trim();
 
   if (!EXAMES.length || !META.length) {
-    tb.innerHTML = "<tr><td style='padding:20px'>Nenhum exame encontrado na pasta C:\Hemogramas.</td></tr>";
+    tb.innerHTML = "<tr><td style='padding:20px'>Nenhum exame encontrado na pasta C:\\Hemogramas.</td></tr>";
     return;
   }
 
@@ -201,7 +218,7 @@ function renderTabela() {
     const sel = p.chave === chaveAtiva ? "selecionada" : "";
     const unidTxt = p.unidade ? ` <small style="color:#64748b;font-weight:normal">(${p.unidade})</small>` : "";
     html += `<tr class="data-row ${sel}" onclick="selecionarParam('${p.chave}')">`;
-    html += `<td class="param-col">${p.nome}${unidTxt}${INFO[p.chave] ? `<button type="button" class="info-btn" data-info="${p.chave}" aria-label="O que é ${p.nome}?" aria-expanded="false">i</button>` : ""}</td>`;
+    html += `<td class="param-col"><button type="button" class="nome-exame" data-info="${p.chave}" aria-haspopup="dialog" aria-expanded="false"><span class="rotulo">${p.nome}</span>${unidTxt}<span class="info-btn" aria-hidden="true">i</span></button></td>`;
 
     EXAMES.forEach(e => {
       const v = e.valores[p.chave];
@@ -218,7 +235,7 @@ function renderTabela() {
           cls = "ok";
         }
       }
-      if (filtroStatus && cls && cls !== filtroStatus) cls += " esmaecida";
+      if (filtroStatus && cls && cls !== filtroStatus && cls !== "alto" && cls !== "baixo") cls += " esmaecida";
       html += `<td class="${cls}">${fmtBR(v, p.chave)}${seta}</td>`;
     });
 
@@ -302,376 +319,40 @@ function desenharSVG(chave) {
 }
 
 // ===== Resumo informativo de cada exame: [o que é, para que serve] =====
-const INFO = {
- "eritrocitos": [
-  "Células do sangue que carregam a hemoglobina.",
-  "Contar os glóbulos vermelhos; ajuda a investigar anemia ou excesso dessas células."
- ],
- "hemoglobina": [
-  "Proteína dos glóbulos vermelhos que transporta oxigênio.",
-  "Avaliar a capacidade do sangue de levar oxigênio; é central na investigação de anemia."
- ],
- "hematocrito": [
-  "Porcentagem do volume do sangue ocupada pelos glóbulos vermelhos.",
-  "Ajudar a avaliar anemia, excesso de glóbulos vermelhos e estado de hidratação."
- ],
- "vcm": [
-  "Volume Corpuscular Médio: o tamanho médio dos glóbulos vermelhos.",
-  "Ajudar a diferenciar os tipos de anemia."
- ],
- "hcm": [
-  "Hemoglobina Corpuscular Média: a quantidade média de hemoglobina em cada glóbulo vermelho.",
-  "Complementar a investigação de anemias."
- ],
- "chcm": [
-  "Concentração de Hemoglobina Corpuscular Média nos glóbulos vermelhos.",
-  "Complementar a avaliação dos tipos de anemia."
- ],
- "rdw": [
-  "Índice que mostra quanto os glóbulos vermelhos variam de tamanho.",
-  "Auxiliar na investigação de anemias, junto com o VCM."
- ],
- "leucocitos": [
-  "Glóbulos brancos, as células de defesa do organismo.",
-  "Avaliar o sistema de defesa; ajuda a investigar infecções, inflamações e alterações da medula óssea."
- ],
- "neutrofilos_pct": [
-  "Tipo de glóbulo branco, em proporção ao total de leucócitos.",
-  "Avaliar a defesa, principalmente contra bactérias."
- ],
- "neutrofilos_abs": [
-  "Quantidade de neutrófilos por volume de sangue.",
-  "Avaliar a defesa, principalmente contra bactérias."
- ],
- "bastonetes_pct": [
-  "Neutrófilos jovens.",
-  "Ajudar a identificar resposta aguda da medula, comum em algumas infecções."
- ],
- "mielocitos_pct": [
-  "Células precursoras dos neutrófilos, normalmente restritas à medula óssea.",
-  "Detectar sua presença no sangue, o que pede avaliação no contexto clínico."
- ],
- "metamielocitos_pct": [
-  "Fase imatura dos neutrófilos, anterior aos bastonetes.",
-  "Detectar a liberação de células imaturas no sangue."
- ],
- "eosinofilos_pct": [
-  "Tipo de glóbulo branco, em proporção ao total de leucócitos.",
-  "Ajudar a investigar alergias e parasitoses."
- ],
- "eosinofilos_abs": [
-  "Quantidade de eosinófilos por volume de sangue.",
-  "Ajudar a investigar alergias e parasitoses."
- ],
- "basofilos_pct": [
-  "Glóbulo branco pouco numeroso, em proporção ao total de leucócitos.",
-  "Compor a avaliação de reações alérgicas e de algumas doenças do sangue."
- ],
- "basofilos_abs": [
-  "Quantidade de basófilos por volume de sangue.",
-  "Compor a avaliação de reações alérgicas e de algumas doenças do sangue."
- ],
- "linfocitos_pct": [
-  "Células de defesa ligadas à imunidade, em proporção ao total de leucócitos.",
-  "Ajudar a avaliar a resposta imunológica, por exemplo a vírus."
- ],
- "linfocitos_abs": [
-  "Quantidade de linfócitos por volume de sangue.",
-  "Ajudar a avaliar a resposta imunológica, por exemplo a vírus."
- ],
- "monocitos_pct": [
-  "Células de defesa que removem microrganismos e restos celulares, em proporção ao total.",
-  "Auxiliar na avaliação de infecções e inflamações."
- ],
- "monocitos_abs": [
-  "Quantidade de monócitos por volume de sangue.",
-  "Auxiliar na avaliação de infecções e inflamações."
- ],
- "plaquetas": [
-  "Fragmentos de células que participam da coagulação.",
-  "Ajudar a avaliar o risco de sangramento ou de formação de coágulos."
- ],
- "colesterol_total": [
-  "Soma do colesterol transportado no sangue pelas diferentes lipoproteínas.",
-  "Compor a avaliação do risco cardiovascular."
- ],
- "hdl": [
-  "Lipoproteína conhecida como “colesterol bom”, que participa da retirada de colesterol dos tecidos.",
-  "Compor a avaliação do risco cardiovascular."
- ],
- "ldl": [
-  "Lipoproteína conhecida como “colesterol ruim”, ligada à formação de placas nas artérias.",
-  "Avaliar o risco cardiovascular e acompanhar tratamentos."
- ],
- "vldl": [
-  "Lipoproteína que transporta principalmente triglicerídeos; costuma ser calculada.",
-  "Complementar o perfil lipídico."
- ],
- "nao_hdl": [
-  "Colesterol total menos o HDL.",
-  "Estimar o colesterol das partículas que podem formar placas nas artérias."
- ],
- "triglicerideos": [
-  "Principal forma de gordura usada e armazenada como energia.",
-  "Avaliar o metabolismo das gorduras e o risco cardiovascular; níveis muito altos também importam para o pâncreas."
- ],
- "glicose": [
-  "Açúcar que circula no sangue.",
-  "Rastrear e acompanhar pré-diabetes, diabetes e hipoglicemia."
- ],
- "hba1c": [
-  "Parcela da hemoglobina ligada à glicose.",
-  "Estimar a média da glicose nos últimos 2 a 3 meses."
- ],
- "insulina": [
-  "Hormônio do pâncreas que ajuda a glicose a entrar nas células.",
-  "Auxiliar na avaliação do metabolismo da glicose e da resistência à insulina."
- ],
- "creatinina": [
-  "Resíduo do metabolismo muscular eliminado pelos rins.",
-  "Avaliar a função dos rins."
- ],
- "tfg": [
-  "Estimativa de quanto sangue os rins filtram por minuto, calculada a partir da creatinina e de outros dados.",
-  "Avaliar e acompanhar a função renal."
- ],
- "ureia": [
-  "Resíduo do metabolismo das proteínas eliminado pelos rins.",
-  "Complementar a avaliação dos rins e da hidratação."
- ],
- "acido_urico": [
-  "Produto da degradação das purinas.",
-  "Ajudar a investigar gota e cálculos renais."
- ],
- "sodio": [
-  "Mineral que regula a distribuição de água no corpo.",
-  "Avaliar a hidratação e o equilíbrio de líquidos e eletrólitos."
- ],
- "potassio": [
-  "Mineral essencial para os músculos, os nervos e o coração.",
-  "Avaliar o equilíbrio de eletrólitos, importante para o ritmo cardíaco e os rins."
- ],
- "calcio_total": [
-  "Mineral dos ossos que também atua em músculos, nervos e coagulação.",
-  "Ajudar a avaliar ossos, paratireoides e rins."
- ],
- "magnesio": [
-  "Mineral que participa de muitas reações do corpo.",
-  "Avaliar deficiência ou excesso, que podem afetar músculos, nervos e coração."
- ],
- "fosforo": [
-  "Mineral ligado aos ossos e à produção de energia.",
-  "Complementar a avaliação dos ossos, rins e paratireoides."
- ],
- "cloro": [
-  "Eletrólito que atua junto com o sódio.",
-  "Avaliar o equilíbrio de líquidos e o equilíbrio ácido-base."
- ],
- "tgo": [
-  "Enzima presente no fígado, nos músculos e no coração.",
-  "Ajudar a detectar lesão de células, principalmente do fígado ou dos músculos."
- ],
- "tgp": [
-  "Enzima encontrada principalmente no fígado.",
-  "Ajudar a detectar lesão das células do fígado."
- ],
- "ggt": [
-  "Enzima ligada ao fígado e às vias biliares.",
-  "Investigar alterações do fígado e da bile; pode sofrer influência de álcool e medicamentos."
- ],
- "fosfatase_alc": [
-  "Enzima presente principalmente no fígado, nas vias biliares e nos ossos.",
-  "Ajudar a investigar problemas biliares ou ósseos."
- ],
- "bilirrubina_total": [
-  "Pigmento gerado principalmente pela degradação da hemoglobina.",
-  "Investigar icterícia e alterações do fígado, da bile ou das hemácias."
- ],
- "bilirrubina_direta": [
-  "Bilirrubina já processada pelo fígado.",
-  "Ajudar a localizar a causa de alterações, como dificuldade no fluxo da bile."
- ],
- "bilirrubina_indireta": [
-  "Bilirrubina ainda não processada pelo fígado.",
-  "Auxiliar na avaliação da destruição de hemácias e do processamento pelo fígado."
- ],
- "proteinas_totais": [
-  "Soma da albumina e das globulinas do sangue.",
-  "Dar uma visão geral do estado das proteínas, fígado, rins e imunidade."
- ],
- "albumina": [
-  "Principal proteína do sangue, produzida pelo fígado.",
-  "Ajudar a avaliar fígado, rins e estado nutricional."
- ],
- "amilase": [
-  "Enzima digestiva produzida pelo pâncreas e pelas glândulas salivares.",
-  "Ajudar a investigar problemas no pâncreas ou nas glândulas salivares."
- ],
- "lipase": [
-  "Enzima do pâncreas que digere gorduras.",
-  "Ajudar a investigar problemas no pâncreas."
- ],
- "ldh": [
-  "Enzima presente em muitos tecidos do corpo.",
-  "Servir como sinal geral de lesão celular; sozinha, não indica o local."
- ],
- "troponina": [
-  "Proteína do músculo do coração.",
-  "Detectar lesão do músculo cardíaco."
- ],
- "tsh": [
-  "Hormônio da hipófise que estimula a tireoide.",
-  "Rastrear e acompanhar alterações da tireoide."
- ],
- "t4_livre": [
-  "Fração livre do hormônio tiroxina, da tireoide.",
-  "Avaliar a função da tireoide junto com o TSH."
- ],
- "t3_total": [
-  "Total do hormônio T3 no sangue.",
-  "Complementar a avaliação da tireoide, em especial do funcionamento excessivo."
- ],
- "testo_total": [
-  "Toda a testosterona do sangue, ligada a proteínas ou livre.",
-  "Avaliar a produção desse hormônio."
- ],
- "testo_livre": [
-  "Parcela da testosterona não ligada a proteínas, disponível para os tecidos.",
-  "Complementar a avaliação da testosterona total."
- ],
- "vit_d": [
-  "Forma de reserva da vitamina D no organismo.",
-  "Avaliar o nível de vitamina D, importante para ossos e cálcio."
- ],
- "vit_b12": [
-  "Vitamina necessária para o sangue e o sistema nervoso.",
-  "Investigar deficiência, ligada a certos tipos de anemia e sintomas neurológicos."
- ],
- "ferritina": [
-  "Proteína que armazena ferro.",
-  "Estimar as reservas de ferro; também pode subir com inflamação ou doença do fígado."
- ],
- "ferro": [
-  "Quantidade de ferro circulando no sangue.",
-  "Avaliar o metabolismo do ferro, junto com outros exames."
- ],
- "sat_transferrina": [
-  "Porcentagem da transferrina (proteína transportadora) ocupada por ferro.",
-  "Ajudar a investigar falta ou sobrecarga de ferro."
- ],
- "pcr": [
-  "Proteína produzida pelo fígado em resposta a inflamações.",
-  "Detectar e acompanhar inflamação; não indica sozinha a causa."
- ],
- "vhs": [
-  "Velocidade com que as hemácias se depositam no tubo.",
-  "Servir como sinal geral, não específico, de inflamação."
- ],
- "waaler_rose": [
-  "Teste para detectar o fator reumatoide.",
-  "Auxiliar na investigação de artrite reumatoide e outras condições; não fecha diagnóstico sozinho."
- ],
- "inr": [
-  "Padronização do tempo de protrombina.",
-  "Avaliar a coagulação e acompanhar certos anticoagulantes, como a varfarina."
- ],
- "tap_pct": [
-  "Atividade da protrombina, obtida a partir do tempo que o sangue leva para coagular.",
-  "Avaliar parte da coagulação e a produção de fatores pelo fígado."
- ],
- "ttpa": [
-  "Tempo de Tromboplastina Parcial Ativada.",
-  "Avaliar outra via da coagulação; também usado para monitorar a heparina."
- ],
- "dimero_d": [
-  "Fragmento liberado quando um coágulo é desfeito.",
-  "Auxiliar na investigação de trombose e embolia; pode subir por vários outros motivos."
- ],
- "psa_total": [
-  "Proteína produzida pela próstata.",
-  "Acompanhar a saúde da próstata; alterações não significam necessariamente câncer."
- ],
- "psa_livre": [
-  "Parcela do PSA não ligada a proteínas.",
-  "Complementar a análise do PSA total, pela relação entre os dois."
- ],
- "cea": [
-  "Antígeno Carcinoembrionário, um marcador no sangue.",
-  "Usado principalmente no acompanhamento de alguns tumores; não serve sozinho para diagnóstico."
- ],
- "auto_alfa_fetoproteina": [
-  "Proteína produzida sobretudo na vida fetal.",
-  "Auxiliar na avaliação do fígado e de alguns tumores; não fecha diagnóstico sozinha."
- ],
- "auto_c_h_glob_media_em_g_dl": [
-  "Nome que corresponde à Concentração de Hemoglobina Corpuscular Média (CHCM).",
-  "Complementar a avaliação dos tipos de anemia."
- ],
- "auto_coagulograma": [
-  "Nome de um conjunto de testes de coagulação, e não de um único parâmetro. O item não informa a qual teste o valor se refere.",
-  "Avaliar a capacidade de coagulação do sangue."
- ],
- "auto_gama_glutamil_transferase": [
-  "Mesma enzima conhecida como Gama GT (GGT).",
-  "Investigar alterações do fígado e das vias biliares."
- ],
- "auto_global_leucocitos": [
-  "Contagem total de glóbulos brancos (leucócitos).",
-  "Avaliar o sistema de defesa do organismo."
- ],
- "auto_globulina": [
-  "Grupo de proteínas do sangue que inclui os anticorpos.",
-  "Complementar a avaliação das proteínas, da imunidade e do fígado."
- ],
- "auto_hemoglobina_em_g_dl": [
-  "Hemoglobina medida em g/dL, a proteína que transporta oxigênio.",
-  "Ajudar a investigar anemia."
- ],
- "auto_lactato_acido_latico": [
-  "Substância produzida pelas células, principalmente quando geram energia com pouco oxigênio.",
-  "Ajudar a avaliar a oxigenação dos tecidos e o metabolismo."
- ],
- "auto_latex": [
-  "Nome de uma técnica de laboratório, usada por exemplo para o fator reumatoide. O item não informa qual substância foi pesquisada.",
-  "Depende do exame indicado no laudo original."
- ],
- "auto_lipidios_totais": [
-  "Soma das gorduras do sangue, como colesterol, triglicerídeos e fosfolipídios.",
-  "Dar uma visão geral das gorduras; o perfil lipídico detalha melhor."
- ],
- "auto_menor": [
-  "“Menor” não identifica um exame.",
-  "Consulte o laudo original para saber a que este item se refere."
- ],
- "auto_mioglobina": [
-  "Proteína dos músculos que armazena oxigênio.",
-  "Ajudar a detectar lesão muscular."
- ]
-};
+const INFO = {"eritrocitos": ["Células do sangue que carregam a hemoglobina.", "Contar os glóbulos vermelhos; ajuda a investigar anemia ou excesso dessas células."], "hemoglobina": ["Proteína dos glóbulos vermelhos que transporta oxigênio.", "Avaliar a capacidade do sangue de levar oxigênio; é central na investigação de anemia."], "hematocrito": ["Porcentagem do volume do sangue ocupada pelos glóbulos vermelhos.", "Ajudar a avaliar anemia, excesso de glóbulos vermelhos e estado de hidratação."], "vcm": ["Volume Corpuscular Médio: o tamanho médio dos glóbulos vermelhos.", "Ajudar a diferenciar os tipos de anemia."], "hcm": ["Hemoglobina Corpuscular Média: a quantidade média de hemoglobina em cada glóbulo vermelho.", "Complementar a investigação de anemias."], "chcm": ["Concentração de Hemoglobina Corpuscular Média nos glóbulos vermelhos.", "Complementar a avaliação dos tipos de anemia."], "rdw": ["Índice que mostra quanto os glóbulos vermelhos variam de tamanho.", "Auxiliar na investigação de anemias, junto com o VCM."], "leucocitos": ["Glóbulos brancos, as células de defesa do organismo.", "Avaliar o sistema de defesa; ajuda a investigar infecções, inflamações e alterações da medula óssea."], "neutrofilos_pct": ["Tipo de glóbulo branco, em proporção ao total de leucócitos.", "Avaliar a defesa, principalmente contra bactérias."], "neutrofilos_abs": ["Quantidade de neutrófilos por volume de sangue.", "Avaliar a defesa, principalmente contra bactérias."], "bastonetes_pct": ["Neutrófilos jovens.", "Ajudar a identificar resposta aguda da medula, comum em algumas infecções."], "mielocitos_pct": ["Células precursoras dos neutrófilos, normalmente restritas à medula óssea.", "Detectar sua presença no sangue, o que pede avaliação no contexto clínico."], "metamielocitos_pct": ["Fase imatura dos neutrófilos, anterior aos bastonetes.", "Detectar a liberação de células imaturas no sangue."], "eosinofilos_pct": ["Tipo de glóbulo branco, em proporção ao total de leucócitos.", "Ajudar a investigar alergias e parasitoses."], "eosinofilos_abs": ["Quantidade de eosinófilos por volume de sangue.", "Ajudar a investigar alergias e parasitoses."], "basofilos_pct": ["Glóbulo branco pouco numeroso, em proporção ao total de leucócitos.", "Compor a avaliação de reações alérgicas e de algumas doenças do sangue."], "basofilos_abs": ["Quantidade de basófilos por volume de sangue.", "Compor a avaliação de reações alérgicas e de algumas doenças do sangue."], "linfocitos_pct": ["Células de defesa ligadas à imunidade, em proporção ao total de leucócitos.", "Ajudar a avaliar a resposta imunológica, por exemplo a vírus."], "linfocitos_abs": ["Quantidade de linfócitos por volume de sangue.", "Ajudar a avaliar a resposta imunológica, por exemplo a vírus."], "monocitos_pct": ["Células de defesa que removem microrganismos e restos celulares, em proporção ao total.", "Auxiliar na avaliação de infecções e inflamações."], "monocitos_abs": ["Quantidade de monócitos por volume de sangue.", "Auxiliar na avaliação de infecções e inflamações."], "plaquetas": ["Fragmentos de células que participam da coagulação.", "Ajudar a avaliar o risco de sangramento ou de formação de coágulos."], "colesterol_total": ["Soma do colesterol transportado no sangue pelas diferentes lipoproteínas.", "Compor a avaliação do risco cardiovascular."], "hdl": ["Lipoproteína conhecida como “colesterol bom”, que participa da retirada de colesterol dos tecidos.", "Compor a avaliação do risco cardiovascular."], "ldl": ["Lipoproteína conhecida como “colesterol ruim”, ligada à formação de placas nas artérias.", "Avaliar o risco cardiovascular e acompanhar tratamentos."], "vldl": ["Lipoproteína que transporta principalmente triglicerídeos; costuma ser calculada.", "Complementar o perfil lipídico."], "nao_hdl": ["Colesterol total menos o HDL.", "Estimar o colesterol das partículas que podem formar placas nas artérias."], "triglicerideos": ["Principal forma de gordura usada e armazenada como energia.", "Avaliar o metabolismo das gorduras e o risco cardiovascular; níveis muito altos também importam para o pâncreas."], "glicose": ["Açúcar que circula no sangue.", "Rastrear e acompanhar pré-diabetes, diabetes e hipoglicemia."], "hba1c": ["Parcela da hemoglobina ligada à glicose.", "Estimar a média da glicose nos últimos 2 a 3 meses."], "insulina": ["Hormônio do pâncreas que ajuda a glicose a entrar nas células.", "Auxiliar na avaliação do metabolismo da glicose e da resistência à insulina."], "creatinina": ["Resíduo do metabolismo muscular eliminado pelos rins.", "Avaliar a função dos rins."], "tfg": ["Estimativa de quanto sangue os rins filtram por minuto, calculada a partir da creatinina e de outros dados.", "Avaliar e acompanhar a função renal."], "ureia": ["Resíduo do metabolismo das proteínas eliminado pelos rins.", "Complementar a avaliação dos rins e da hidratação."], "acido_urico": ["Produto da degradação das purinas.", "Ajudar a investigar gota e cálculos renais."], "sodio": ["Mineral que regula a distribuição de água no corpo.", "Avaliar a hidratação e o equilíbrio de líquidos e eletrólitos."], "potassio": ["Mineral essencial para os músculos, os nervos e o coração.", "Avaliar o equilíbrio de eletrólitos, importante para o ritmo cardíaco e os rins."], "calcio_total": ["Mineral dos ossos que também atua em músculos, nervos e coagulação.", "Ajudar a avaliar ossos, paratireoides e rins."], "magnesio": ["Mineral que participa de muitas reações do corpo.", "Avaliar deficiência ou excesso, que podem afetar músculos, nervos e coração."], "fosforo": ["Mineral ligado aos ossos e à produção de energia.", "Complementar a avaliação dos ossos, rins e paratireoides."], "cloro": ["Eletrólito que atua junto com o sódio.", "Avaliar o equilíbrio de líquidos e o equilíbrio ácido-base."], "tgo": ["Enzima presente no fígado, nos músculos e no coração.", "Ajudar a detectar lesão de células, principalmente do fígado ou dos músculos."], "tgp": ["Enzima encontrada principalmente no fígado.", "Ajudar a detectar lesão das células do fígado."], "ggt": ["Enzima ligada ao fígado e às vias biliares.", "Investigar alterações do fígado e da bile; pode sofrer influência de álcool e medicamentos."], "fosfatase_alc": ["Enzima presente principalmente no fígado, nas vias biliares e nos ossos.", "Ajudar a investigar problemas biliares ou ósseos."], "bilirrubina_total": ["Pigmento gerado principalmente pela degradação da hemoglobina.", "Investigar icterícia e alterações do fígado, da bile ou das hemácias."], "bilirrubina_direta": ["Bilirrubina já processada pelo fígado.", "Ajudar a localizar a causa de alterações, como dificuldade no fluxo da bile."], "bilirrubina_indireta": ["Bilirrubina ainda não processada pelo fígado.", "Auxiliar na avaliação da destruição de hemácias e do processamento pelo fígado."], "proteinas_totais": ["Soma da albumina e das globulinas do sangue.", "Dar uma visão geral do estado das proteínas, fígado, rins e imunidade."], "albumina": ["Principal proteína do sangue, produzida pelo fígado.", "Ajudar a avaliar fígado, rins e estado nutricional."], "amilase": ["Enzima digestiva produzida pelo pâncreas e pelas glândulas salivares.", "Ajudar a investigar problemas no pâncreas ou nas glândulas salivares."], "lipase": ["Enzima do pâncreas que digere gorduras.", "Ajudar a investigar problemas no pâncreas."], "ldh": ["Enzima presente em muitos tecidos do corpo.", "Servir como sinal geral de lesão celular; sozinha, não indica o local."], "troponina": ["Proteína do músculo do coração.", "Detectar lesão do músculo cardíaco."], "tsh": ["Hormônio da hipófise que estimula a tireoide.", "Rastrear e acompanhar alterações da tireoide."], "t4_livre": ["Fração livre do hormônio tiroxina, da tireoide.", "Avaliar a função da tireoide junto com o TSH."], "t3_total": ["Total do hormônio T3 no sangue.", "Complementar a avaliação da tireoide, em especial do funcionamento excessivo."], "testo_total": ["Toda a testosterona do sangue, ligada a proteínas ou livre.", "Avaliar a produção desse hormônio."], "testo_livre": ["Parcela da testosterona não ligada a proteínas, disponível para os tecidos.", "Complementar a avaliação da testosterona total."], "vit_d": ["Forma de reserva da vitamina D no organismo.", "Avaliar o nível de vitamina D, importante para ossos e cálcio."], "vit_b12": ["Vitamina necessária para o sangue e o sistema nervoso.", "Investigar deficiência, ligada a certos tipos de anemia e sintomas neurológicos."], "ferritina": ["Proteína que armazena ferro.", "Estimar as reservas de ferro; também pode subir com inflamação ou doença do fígado."], "ferro": ["Quantidade de ferro circulando no sangue.", "Avaliar o metabolismo do ferro, junto com outros exames."], "sat_transferrina": ["Porcentagem da transferrina (proteína transportadora) ocupada por ferro.", "Ajudar a investigar falta ou sobrecarga de ferro."], "pcr": ["Proteína produzida pelo fígado em resposta a inflamações.", "Detectar e acompanhar inflamação; não indica sozinha a causa."], "vhs": ["Velocidade com que as hemácias se depositam no tubo.", "Servir como sinal geral, não específico, de inflamação."], "waaler_rose": ["Teste para detectar o fator reumatoide.", "Auxiliar na investigação de artrite reumatoide e outras condições; não fecha diagnóstico sozinho."], "inr": ["Padronização do tempo de protrombina.", "Avaliar a coagulação e acompanhar certos anticoagulantes, como a varfarina."], "tap_pct": ["Atividade da protrombina, obtida a partir do tempo que o sangue leva para coagular.", "Avaliar parte da coagulação e a produção de fatores pelo fígado."], "ttpa": ["Tempo de Tromboplastina Parcial Ativada.", "Avaliar outra via da coagulação; também usado para monitorar a heparina."], "dimero_d": ["Fragmento liberado quando um coágulo é desfeito.", "Auxiliar na investigação de trombose e embolia; pode subir por vários outros motivos."], "psa_total": ["Proteína produzida pela próstata.", "Acompanhar a saúde da próstata; alterações não significam necessariamente câncer."], "psa_livre": ["Parcela do PSA não ligada a proteínas.", "Complementar a análise do PSA total, pela relação entre os dois."], "cea": ["Antígeno Carcinoembrionário, um marcador no sangue.", "Usado principalmente no acompanhamento de alguns tumores; não serve sozinho para diagnóstico."], "auto_alfa_fetoproteina": ["Proteína produzida sobretudo na vida fetal.", "Auxiliar na avaliação do fígado e de alguns tumores; não fecha diagnóstico sozinha."], "auto_c_h_glob_media_em_g_dl": ["Nome que corresponde à Concentração de Hemoglobina Corpuscular Média (CHCM).", "Complementar a avaliação dos tipos de anemia."], "auto_coagulograma": ["Nome de um conjunto de testes de coagulação, e não de um único parâmetro. O item não informa a qual teste o valor se refere.", "Avaliar a capacidade de coagulação do sangue."], "auto_gama_glutamil_transferase": ["Mesma enzima conhecida como Gama GT (GGT).", "Investigar alterações do fígado e das vias biliares."], "auto_global_leucocitos": ["Contagem total de glóbulos brancos (leucócitos).", "Avaliar o sistema de defesa do organismo."], "auto_globulina": ["Grupo de proteínas do sangue que inclui os anticorpos.", "Complementar a avaliação das proteínas, da imunidade e do fígado."], "auto_hemoglobina_em_g_dl": ["Hemoglobina medida em g/dL, a proteína que transporta oxigênio.", "Ajudar a investigar anemia."], "auto_lactato_acido_latico": ["Substância produzida pelas células, principalmente quando geram energia com pouco oxigênio.", "Ajudar a avaliar a oxigenação dos tecidos e o metabolismo."], "auto_latex": ["Nome de uma técnica de laboratório, usada por exemplo para o fator reumatoide. O item não informa qual substância foi pesquisada.", "Depende do exame indicado no laudo original."], "auto_lipidios_totais": ["Soma das gorduras do sangue, como colesterol, triglicerídeos e fosfolipídios.", "Dar uma visão geral das gorduras; o perfil lipídico detalha melhor."], "auto_menor": ["“Menor” não identifica um exame.", "Consulte o laudo original para saber a que este item se refere."], "auto_mioglobina": ["Proteína dos músculos que armazena oxigênio.", "Ajudar a detectar lesão muscular."], "reticulocitos": ["Glóbulos vermelhos recém-produzidos.", "Avaliar a produção de hemácias pela medula óssea."], "promielocitos_pct": ["Células muito jovens da linhagem dos neutrófilos, normalmente restritas à medula óssea.", "Detectar sua presença no sangue, o que pede avaliação no contexto clínico."], "vpm": ["Volume Plaquetário Médio: o tamanho médio das plaquetas.", "Complementar a avaliação das plaquetas."], "apoa1": ["Principal proteína do HDL.", "Complementar a avaliação do risco cardiovascular."], "apob": ["Proteína presente nas partículas que podem formar placas, como o LDL.", "Complementar a avaliação do risco cardiovascular."], "lpa": ["Partícula semelhante ao LDL, com nível definido principalmente pela genética.", "Complementar a avaliação do risco cardiovascular."], "glicemia_media": ["Média de glicose estimada a partir da hemoglobina glicada.", "Facilitar o acompanhamento do controle da glicose."], "homa_ir": ["Índice calculado com a glicose e a insulina de jejum.", "Estimar a resistência à insulina."], "peptideo_c": ["Fragmento liberado quando o corpo produz insulina.", "Avaliar quanta insulina o pâncreas produz."], "cistatina_c": ["Proteína filtrada pelos rins.", "Complementar a avaliação da função renal."], "calcio_ionico": ["Fração livre e ativa do cálcio no sangue.", "Avaliar o cálcio disponível para o organismo."], "zinco": ["Mineral importante para a imunidade e a cicatrização.", "Investigar deficiência ou excesso."], "globulinas": ["Grupo de proteínas do sangue que inclui os anticorpos.", "Complementar a avaliação das proteínas, da imunidade e do fígado."], "cpk": ["Enzima presente nos músculos, no coração e no cérebro.", "Ajudar a detectar lesão muscular."], "homocisteina": ["Aminoácido cujo nível depende, entre outros fatores, de vitaminas do complexo B.", "Auxiliar na avaliação de deficiências vitamínicas e do risco cardiovascular."], "bnp": ["Substância liberada quando o coração é submetido a sobrecarga.", "Auxiliar na investigação de insuficiência cardíaca."], "t4_total": ["Total do hormônio T4, ligado a proteínas ou livre.", "Complementar a avaliação da tireoide."], "t3_livre": ["Fração livre do hormônio T3.", "Complementar a avaliação da tireoide."], "anti_tpo": ["Anticorpo contra uma enzima da tireoide.", "Investigar doença autoimune da tireoide."], "anti_tg": ["Anticorpo contra a tireoglobulina, proteína da tireoide.", "Investigar doença autoimune da tireoide e complementar certos acompanhamentos."], "testo_biodisp": ["Testosterona livre somada à parte fracamente ligada à albumina.", "Complementar a avaliação da testosterona."], "shbg": ["Proteína que transporta hormônios sexuais.", "Ajudar a interpretar os níveis de testosterona e estradiol."], "estradiol": ["Principal forma de estrogênio.", "Avaliar a função hormonal e reprodutiva."], "progesterona": ["Hormônio ligado ao ciclo reprodutivo.", "Avaliar a ovulação e a função hormonal."], "lh": ["Hormônio da hipófise que estimula ovários e testículos.", "Investigar alterações hormonais e de fertilidade."], "fsh": ["Hormônio Folículo-Estimulante, produzido pela hipófise.", "Investigar alterações hormonais e de fertilidade."], "prolactina": ["Hormônio da hipófise ligado à produção de leite.", "Investigar alterações hormonais e da hipófise."], "cortisol": ["Hormônio das glândulas adrenais ligado ao estresse e ao metabolismo.", "Avaliar a função das adrenais."], "dhea_s": ["Hormônio produzido principalmente pelas adrenais.", "Complementar a avaliação das adrenais e de hormônios androgênicos."], "igf1": ["Hormônio que reflete a ação do hormônio do crescimento.", "Investigar alterações do hormônio do crescimento."], "pth": ["Hormônio das paratireoides que regula o cálcio.", "Investigar alterações do cálcio, dos ossos e das paratireoides."], "acido_folico": ["Vitamina do complexo B (B9).", "Investigar deficiência, ligada a certos tipos de anemia."], "vit_b1": ["Vitamina importante para a energia e o sistema nervoso.", "Investigar deficiência."], "vit_b6": ["Vitamina que participa de várias reações do metabolismo.", "Investigar deficiência ou excesso."], "vit_c": ["Vitamina antioxidante, importante para o colágeno e a imunidade.", "Investigar deficiência."], "vit_a": ["Vitamina importante para a visão, a pele e a imunidade.", "Investigar deficiência ou excesso."], "vit_e": ["Vitamina antioxidante que protege as células.", "Investigar deficiência ou excesso."], "transferrina": ["Proteína que transporta o ferro no sangue.", "Complementar a avaliação do metabolismo do ferro."], "tibc": ["Capacidade total do sangue de se ligar ao ferro.", "Complementar a avaliação do metabolismo do ferro."], "fator_reumatoide": ["Autoanticorpo que pode aparecer em doenças autoimunes e outras condições.", "Auxiliar na investigação de artrite reumatoide; não fecha diagnóstico sozinho."], "ige_total": ["Anticorpo ligado a reações alérgicas.", "Auxiliar na investigação de alergias e parasitoses."], "fibrinogenio": ["Proteína que forma a rede de fibrina do coágulo.", "Avaliar a coagulação."], "ca19_9": ["Marcador no sangue que pode subir em doenças do aparelho digestivo.", "Usado principalmente no acompanhamento de alguns tumores; não serve sozinho para diagnóstico."], "afp": ["Alfafetoproteína, produzida sobretudo na vida fetal.", "Auxiliar na avaliação do fígado e de alguns tumores; não fecha diagnóstico sozinha."]};
 const AVISO = "Informação geral. Não interpreta resultados; converse com seu médico.";
 
 const tip = document.getElementById("tip");
+const fundo = document.getElementById("fundo");
+// Celular e tablet: a janela abre centralizada, acima de tudo
+const telaToque = window.matchMedia("(max-width: 700px), (pointer: coarse)");
 let tipBtn = null, tipFixo = false, tipTimer = null;
 
 function abrirTip(btn, fixar) {
   clearTimeout(tipTimer);
   const p = META.find(m => m.chave === btn.dataset.info);
-  const i = INFO[btn.dataset.info];
-  if (!p || !i) return;
+  if (!p) return;
+  // Exame novo, ainda sem texto cadastrado, também abre a janela
+  const i = INFO[p.chave] || ["Resumo ainda não cadastrado para este exame" + (p.unidade ? ` (unidade: ${p.unidade}).` : "."), "Consulte o laudo original ou o seu médico."];
   if (tipBtn && tipBtn !== btn) tipBtn.setAttribute("aria-expanded", "false");
   tipBtn = btn;
   tipFixo = fixar;
   btn.setAttribute("aria-expanded", "true");
   tip.innerHTML = `<div class="tip-topo"><div><strong>${p.nome}</strong><small>${p.grupo}</small></div><button type="button" class="tip-fechar" aria-label="Fechar">×</button></div>
     <div class="tip-corpo"><h4>O que é</h4><p>${i[0]}</p><h4>Para que serve</h4><p style="margin:0">${i[1]}</p></div>
+    <button type="button" class="tip-grafico">Ver gráfico da evolução</button>
     <div class="tip-aviso">${AVISO}</div>`;
+  const modal = telaToque.matches;
+  tip.classList.toggle("modal", modal);
+  fundo.hidden = !modal;
+  tip.style.left = tip.style.top = "";
   tip.hidden = false;
   posicionarTip();
 }
 
 // A janela acompanha o ícone durante a rolagem e fecha se ele sair da tela
 function posicionarTip() {
-  if (!tipBtn) return;
+  if (!tipBtn || tip.classList.contains("modal")) return;
   const r = tipBtn.getBoundingClientRect();
   if (r.bottom < 0 || r.top > window.innerHeight) { fecharTip(); return; }
   const w = tip.offsetWidth, h = tip.offsetHeight;
@@ -686,6 +367,7 @@ function fecharTip() {
   clearTimeout(tipTimer);
   if (tipBtn) tipBtn.setAttribute("aria-expanded", "false");
   tip.hidden = true;
+  fundo.hidden = true;
   tipBtn = null;
   tipFixo = false;
 }
@@ -696,25 +378,31 @@ function agendarFecho() {
 }
 
 const tabelaEl = document.getElementById("tabela");
-// Fase de captura: o clique no ⓘ não seleciona a linha nem redesenha o gráfico
+// Fase de captura: o clique no nome não seleciona a linha nem redesenha o gráfico
 tabelaEl.addEventListener("click", ev => {
-  const b = ev.target.closest(".info-btn");
+  const b = ev.target.closest(".nome-exame");
   if (!b) return;
   ev.stopPropagation();
   if (tipBtn === b && tipFixo) fecharTip(); else abrirTip(b, true);
 }, true);
 tabelaEl.addEventListener("pointerover", ev => {
-  const b = ev.target.closest(".info-btn");
+  const b = ev.target.closest(".nome-exame");
   if (b && ev.pointerType === "mouse" && !tipFixo) abrirTip(b, false);
 });
 tabelaEl.addEventListener("pointerout", ev => {
-  if (ev.target.closest(".info-btn") && ev.pointerType === "mouse") agendarFecho();
+  if (ev.target.closest(".nome-exame") && ev.pointerType === "mouse") agendarFecho();
 });
 tip.addEventListener("pointerenter", () => clearTimeout(tipTimer));
 tip.addEventListener("pointerleave", ev => { if (ev.pointerType === "mouse") agendarFecho(); });
 tip.addEventListener("click", ev => {
   ev.stopPropagation();
   if (ev.target.closest(".tip-fechar")) fecharTip();
+  if (ev.target.closest(".tip-grafico") && tipBtn) {
+    const chave = tipBtn.dataset.info;
+    fecharTip();
+    selecionarParam(chave);
+    document.querySelector(".chart-card").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
 });
 document.addEventListener("click", fecharTip);
 document.addEventListener("keydown", ev => { if (ev.key === "Escape") fecharTip(); });
